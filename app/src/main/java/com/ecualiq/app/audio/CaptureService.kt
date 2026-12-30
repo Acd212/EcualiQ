@@ -77,7 +77,7 @@ class CaptureService : Service() {
          *  sessionId:31601 mutedState:none ..."
          */
         private val SESSION_REGEX = Regex(
-            """u/pid:(\d+)/(\d+)\s+state:(\w+).*?\busage=(\w+).*?\bsessionId:(\d+)""",
+            """u/pid:(\d+)/(\d+)\s+state:(\w+).*?\busage=(\w+).*?\bsessionId:(-?\d+)""",
         )
         private val MUTABLE_USAGES = setOf("USAGE_MEDIA", "USAGE_GAME", "USAGE_UNKNOWN")
     }
@@ -467,7 +467,7 @@ class CaptureService : Service() {
         // La API pública getActivePlaybackConfigurations() devuelve copias anonimizadas
         // (sin uid ni sessionId). Con el permiso de desarrollo DUMP leemos las sesiones
         // reales desde `dumpsys audio`, igual que hace RootlessJamesDSP con Shizuku.
-        val dump = readAudioDump()
+        val dump = readDumpsys("audio")
         if (dump == null) {
             // Sin lectura de sesiones no podemos garantizar que el original esté mudo:
             // mantenemos la salida cerrada para no generar eco.
@@ -475,19 +475,34 @@ class CaptureService : Service() {
             return
         }
         val activeSessions = HashSet<Int>()
+        // Reproductores AAudio (Brave/Chrome) exponen sessionId:-1 aquí; su sesión
+        // real se busca después en AudioFlinger por pid/uid.
+        val fallbackClients = HashSet<Pair<Int, Int>>()
         for (line in dump.lineSequence()) {
             if (!line.contains("AudioPlaybackConfiguration")) continue
             val m = SESSION_REGEX.find(line) ?: continue
             val uid = m.groupValues[1].toIntOrNull() ?: continue
             if (uid == Process.myUid()) continue
+            val pid = m.groupValues[2].toIntOrNull() ?: 0
             val state = m.groupValues[3]
             // Mantener el silencio también en pausa evita un eco breve al reanudar.
             if (state != "started" && state != "paused") continue
             val usage = m.groupValues[4]
             if (usage !in MUTABLE_USAGES) continue
             val sid = m.groupValues[5].toIntOrNull() ?: continue
-            if (sid <= 0) continue
-            activeSessions.add(sid)
+            if (sid > 0) {
+                activeSessions.add(sid)
+            } else if (pid > 0) {
+                fallbackClients += (pid to uid)
+            }
+        }
+        if (fallbackClients.isNotEmpty()) {
+            val flingerDump = readDumpsys("media.audio_flinger")
+            if (flingerDump != null) {
+                activeSessions.addAll(
+                    AudioFlingerParser.findSessions(flingerDump, fallbackClients),
+                )
+            }
         }
         if (activeSessions != lastLoggedSessions) {
             lastLoggedSessions = activeSessions
@@ -536,8 +551,8 @@ class CaptureService : Service() {
         }
     }
 
-    /** Lee la salida de `dumpsys audio` (requiere android.permission.DUMP). */
-    private fun readAudioDump(): String? {
+    /** Lee la salida de `dumpsys <service>` (requiere android.permission.DUMP). */
+    private fun readDumpsys(service: String): String? {
         if (!hasDumpPermission) {
             val now = SystemClock.elapsedRealtime()
             if (now - lastDumpWarningAt > DUMP_WARN_INTERVAL_MS) {
@@ -551,7 +566,7 @@ class CaptureService : Service() {
             return null
         }
         return try {
-            val process = ProcessBuilder("dumpsys", "audio")
+            val process = ProcessBuilder("dumpsys", service)
                 .redirectErrorStream(true)
                 .start()
             val text = process.inputStream.bufferedReader().use { it.readText() }
@@ -573,7 +588,7 @@ class CaptureService : Service() {
             val now = SystemClock.elapsedRealtime()
             if (now - lastDumpWarningAt > DUMP_WARN_INTERVAL_MS) {
                 lastDumpWarningAt = now
-                Log.w(TAG, "No se pudo ejecutar dumpsys audio: ${t.message}")
+                Log.w(TAG, "No se pudo ejecutar dumpsys $service: ${t.message}")
             }
             null
         }
