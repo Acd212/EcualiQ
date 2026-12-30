@@ -3,6 +3,7 @@ package com.ecualiq.app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
@@ -83,7 +84,15 @@ class MainActivity : ComponentActivity() {
 
     private fun launchProjectionRequest() {
         val mpm = getSystemService(MediaProjectionManager::class.java)
-        projectionLauncher.launch(mpm.createScreenCaptureIntent())
+        // En Android 14+ se pide explícitamente la pantalla completa: así el diálogo
+        // del sistema no ofrece "Compartir una app" (si se eligiera EcualiQ no se
+        // captaría el audio de las demás apps y el ecualizador no tendría efecto).
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+        } else {
+            mpm.createScreenCaptureIntent()
+        }
+        projectionLauncher.launch(intent)
     }
 
     private fun stopGlobalCapture() {
