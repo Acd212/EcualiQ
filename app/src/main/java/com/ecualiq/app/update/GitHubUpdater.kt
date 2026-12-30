@@ -45,6 +45,7 @@ object GitHubUpdater {
         val publishedAt: String,
         val apkName: String?,
         val apkUrl: String?,
+        val apkApiUrl: String?,
         val apkSize: Long,
     )
 
@@ -89,6 +90,7 @@ object GitHubUpdater {
 
         var apkName: String? = null
         var apkUrl: String? = null
+        var apkApiUrl: String? = null
         var apkSize = 0L
         val assets = obj.optJSONArray("assets")
         if (assets != null) {
@@ -109,8 +111,12 @@ object GitHubUpdater {
             if (chosenIndex != -1) {
                 val asset = assets.getJSONObject(chosenIndex)
                 val downloadUrl = asset.optString("browser_download_url")
+                val apiUrl = asset.optString("url")
                 apkName = asset.optString("name")
                 apkUrl = if (downloadUrl.startsWith("https://")) downloadUrl else null
+                // Alternativa por la API (Accept: application/octet-stream) si la URL
+                // pública del asset no está disponible todavía.
+                apkApiUrl = if (apiUrl.startsWith("https://api.github.com/")) apiUrl else null
                 apkSize = asset.optLong("size", 0L)
             }
         }
@@ -124,6 +130,7 @@ object GitHubUpdater {
             publishedAt = publishedAt,
             apkName = apkName,
             apkUrl = apkUrl,
+            apkApiUrl = apkApiUrl,
             apkSize = apkSize,
         )
     }
@@ -185,6 +192,42 @@ object GitHubUpdater {
     }
 
     /**
+     * Abre la descarga probando la URL pública del asset y, si falla, la URL
+     * de la API de assets con `Accept: application/octet-stream`. Solo acepta
+     * HTTPS contra dominios de GitHub.
+     */
+    private fun openDownloadConnection(info: UpdateInfo): HttpURLConnection {
+        val candidates = listOfNotNull(info.apkUrl, info.apkApiUrl).distinct()
+        if (candidates.isEmpty()) throw IOException("La release no incluye un APK descargable.")
+        if (candidates.any { !it.startsWith("https://") }) {
+            throw IOException("Origen de descarga no permitido.")
+        }
+        var lastCode = -1
+        for (urlStr in candidates) {
+            val conn = URL(urlStr).openConnection() as HttpURLConnection
+            try {
+                conn.connectTimeout = 15_000
+                conn.readTimeout = 30_000
+                conn.instanceFollowRedirects = true
+                conn.setRequestProperty("User-Agent", USER_AGENT)
+                conn.setRequestProperty("Accept", "application/octet-stream")
+                conn.connect()
+                if (!isAllowedHost(conn)) {
+                    throw SecurityException("Origen de descarga no permitido")
+                }
+                val code = conn.responseCode
+                if (code == 200) return conn
+                lastCode = code
+            } catch (t: Throwable) {
+                conn.disconnect()
+                throw t
+            }
+            conn.disconnect()
+        }
+        throw IOException("No se pudo descargar el APK (código $lastCode)")
+    }
+
+    /**
      * Descarga el APK de la release en `filesDir/updates` con progreso
      * (0–100) y cancelación cooperativa. Devuelve el archivo final `.apk`.
      */
@@ -193,9 +236,6 @@ object GitHubUpdater {
         info: UpdateInfo,
         onProgress: (Int) -> Unit,
     ): File = withContext(Dispatchers.IO) {
-        val urlStr = info.apkUrl ?: throw IOException("La release no incluye un APK descargable.")
-        if (!urlStr.startsWith("https://")) throw IOException("Origen de descarga no permitido.")
-
         val dir = File(context.filesDir, "updates").apply { mkdirs() }
         val baseName = info.apkName ?: "EcualiQ-${info.version}.apk"
         var safeName = baseName.replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -208,23 +248,8 @@ object GitHubUpdater {
 
         var input: java.io.InputStream? = null
         var output: FileOutputStream? = null
-        val connection = URL(urlStr).openConnection() as HttpURLConnection
+        val connection = openDownloadConnection(info)
         try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", USER_AGENT)
-            connection.setRequestProperty("Accept", "application/octet-stream")
-            connection.connect()
-
-            if (!isAllowedHost(connection)) {
-                throw SecurityException("Origen de descarga no permitido")
-            }
-            val code = connection.responseCode
-            if (code != 200) {
-                throw IOException("No se pudo descargar el APK (código $code)")
-            }
-
             val total = connection.contentLengthLong.takeIf { it > 0 } ?: info.apkSize
             input = connection.inputStream
             output = FileOutputStream(part)

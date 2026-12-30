@@ -49,6 +49,7 @@ class GitHubUpdaterTest {
                {"name":"notas.txt","size":10,
                 "browser_download_url":"https://github.com/Acd212/EcualiQ/releases/download/v1.0/notas.txt"},
                {"name":"EcualiQ-1.0.apk","size":123456,
+                "url":"https://api.github.com/repos/Acd212/EcualiQ/releases/assets/12345",
                 "browser_download_url":"https://github.com/Acd212/EcualiQ/releases/download/v1.0/EcualiQ-1.0.apk"}
              ]}
         """.trimIndent()
@@ -60,6 +61,10 @@ class GitHubUpdaterTest {
         assertEquals(
             "https://github.com/Acd212/EcualiQ/releases/download/v1.0/EcualiQ-1.0.apk",
             info.apkUrl,
+        )
+        assertEquals(
+            "https://api.github.com/repos/Acd212/EcualiQ/releases/assets/12345",
+            info.apkApiUrl,
         )
         assertEquals(123456L, info.apkSize)
         assertEquals("v1.0", info.tagName)
