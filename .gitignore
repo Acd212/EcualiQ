@@ -1,0 +1,27 @@
+# Android / Gradle
+.gradle/
+.kotlin/
+build/
+app/build/
+*.iml
+.idea/
+captures/
+.cxx/
+
+# Archivos locales y secretos
+local.properties
+keystore.properties
+keystore/
+*.jks
+*.keystore
+
+# Documentos internos y artefactos
+estructura.md
+icono/
+*.apk
+*.aab
+*.ap_
+
+# Sistema
+.DS_Store
+Thumbs.db

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+<path android:pathData="M36,29 L36,55" android:strokeColor="#FFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round"></path>
+<path android:pathData="M32,40 a4,4 0 1 1 8,0 a4,4 0 1 1 -8,0 Z" android:fillColor="#FFFFFF"></path>
+<path android:pathData="M45,29 L45,55" android:strokeColor="#FFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round"></path>
+<path android:pathData="M41,47 a4,4 0 1 1 8,0 a4,4 0 1 1 -8,0 Z" android:fillColor="#FFFFFF"></path>
+<path android:pathData="M54,29 L54,55" android:strokeColor="#FFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round"></path>
+<path android:pathData="M50,33 a4,4 0 1 1 8,0 a4,4 0 1 1 -8,0 Z" android:fillColor="#FFFFFF"></path>
+<path android:pathData="M63,29 L63,55" android:strokeColor="#FFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round"></path>
+<path android:pathData="M59,37 a4,4 0 1 1 8,0 a4,4 0 1 1 -8,0 Z" android:fillColor="#FFFFFF"></path>
+<path android:pathData="M72,29 L72,55" android:strokeColor="#FFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round"></path>
+<path android:pathData="M68,44 a4,4 0 1 1 8,0 a4,4 0 1 1 -8,0 Z" android:fillColor="#FFFFFF"></path>
+<path android:pathData="M35.5,69 a8,8 0 1 1 16,0 a8,8 0 1 1 -16,0 Z" android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round"></path>
+<path android:pathData="M43.5,69 L47.5,65" android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round"></path>
+<path android:pathData="M56.5,69 a8,8 0 1 1 16,0 a8,8 0 1 1 -16,0 Z" android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round"></path>
+<path android:pathData="M64.5,69 L60.5,65" android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round"></path>
+</vector>
