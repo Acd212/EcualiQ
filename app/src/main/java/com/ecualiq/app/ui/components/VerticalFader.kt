@@ -24,6 +24,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Fader vertical para una banda del ecualizador gráfico.
@@ -32,8 +33,9 @@ import kotlin.math.abs
  * (0 dB) hasta el valor actual y un círculo en la posición del valor.
  * Se asume un rango simétrico (p. ej. -12..12), de modo que el centro es 0.
  *
- * Gestos: tocar salta al valor, arrastrar ajusta el valor y doble toque
- * restablece la banda a 0 mediante [onReset].
+ * Gestos: tocar salta al valor, arrastrar ajusta el valor de forma relativa
+ * y fina (ver [FINE_DRAG_SENSITIVITY]) y doble toque restablece la banda a 0
+ * mediante [onReset].
  *
  * Accesibilidad: se expone como barra de progreso ajustable con
  * [contentDescription] como etiqueta (p. ej. "Banda 1000 Hz"), el valor actual
@@ -51,6 +53,8 @@ fun VerticalFader(
     // Callbacks siempre actuales sin reiniciar el detector de gestos en cada recomposición.
     val latestOnChange by rememberUpdatedState(onChange)
     val latestOnReset by rememberUpdatedState(onReset)
+    // Valor siempre actual, capturado al iniciar cada arrastre.
+    val latestValue by rememberUpdatedState(value)
 
     val trackColor = MaterialTheme.colorScheme.outlineVariant
     val fillColor = MaterialTheme.colorScheme.primary
@@ -93,10 +97,27 @@ fun VerticalFader(
                     )
                 }
                 launch {
+                    // Arrastre RELATIVO y fino: parte del valor actual al iniciar
+                    // el gesto y cada píxel solo mueve una fracción
+                    // (FINE_DRAG_SENSITIVITY) del recorrido total de la pista.
+                    // El tap sigue siendo absoluto (salta al valor tocado).
+                    var dragValue = 0f
                     detectVerticalDragGestures(
-                        onVerticalDrag = { change, _ ->
+                        onDragStart = { _ ->
+                            dragValue = latestValue.coerceIn(range.start, range.endInclusive)
+                        },
+                        onVerticalDrag = { change, dragAmount ->
                             change.consume()
-                            latestOnChange(yToValue(change.position.y))
+                            val span = range.endInclusive - range.start
+                            val trackHeightPx =
+                                (size.height - 2f * 8.dp.toPx()).coerceAtLeast(1f)
+                            // Subir el dedo (dragAmount.y negativo) sube el valor.
+                            val raw = dragValue -
+                                (dragAmount / trackHeightPx) * span * FINE_DRAG_SENSITIVITY
+                            // Redondeo a 0.1 dB para valores estables y legibles.
+                            dragValue = ((raw * 10f).roundToInt() / 10f)
+                                .coerceIn(range.start, range.endInclusive)
+                            latestOnChange(dragValue)
                         },
                     )
                 }

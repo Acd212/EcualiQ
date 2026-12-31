@@ -166,7 +166,8 @@ object PresetExchange {
     /**
      * Interpola linealmente en escala logarítmica de frecuencia (log10) la curva
      * definida por [points] en las 10 frecuencias de [AudioParams.GRAPHIC_FREQS],
-     * clampeando las ganancias a −15..+15 dB. Fuera del rango de puntos se usa
+     * clampeando las ganancias a −12..+12 dB (rango del fader/almacenamiento).
+     * Fuera del rango de puntos se usa
      * el valor del extremo más cercano.
      */
     private fun interpolateGraphicGains(points: List<Pair<Float, Float>>): List<Float> {
@@ -190,7 +191,7 @@ object PresetExchange {
                     g0 + (g1 - g0) * t
                 }
             }
-            interpolated.toFloat().coerceIn(-15f, 15f)
+            interpolated.toFloat().coerceIn(-12f, 12f)
         }
     }
 

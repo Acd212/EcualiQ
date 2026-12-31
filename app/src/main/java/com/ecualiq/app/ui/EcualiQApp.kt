@@ -1,7 +1,9 @@
 package com.ecualiq.app.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -14,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ecualiq.app.R
+import com.ecualiq.app.data.EqStorage
 import com.ecualiq.app.ui.screens.EffectsScreen
 import com.ecualiq.app.ui.screens.EqualizerScreen
 import com.ecualiq.app.ui.screens.ParametricScreen
@@ -46,6 +50,14 @@ private enum class EcualiQDestination(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EcualiQApp(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
+    // No se muestra la UI hasta que EqStorage.init() haya cargado los datos,
+    // para evitar que el usuario haga cambios que se sobrescriban al cargar.
+    val ready by EqStorage.ready.collectAsState()
+    if (!ready) {
+        Box(modifier = Modifier.fillMaxSize())
+        return
+    }
+
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     val destinations = EcualiQDestination.entries
 

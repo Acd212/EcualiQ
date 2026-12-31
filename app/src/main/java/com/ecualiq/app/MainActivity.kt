@@ -14,10 +14,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.ecualiq.app.audio.CaptureService
+import com.ecualiq.app.data.EqStorage
 import com.ecualiq.app.ui.EcualiQApp
 import com.ecualiq.app.ui.theme.EcualiQTheme
 
 class MainActivity : ComponentActivity() {
+
+    override fun onStop() {
+        super.onStop()
+        // Vuelca al disco cualquier cambio pendiente al salir de la app.
+        EqStorage.flushNow()
+    }
 
     private val projectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),

@@ -31,6 +31,8 @@ class Biquad {
         b2 = 0f
         a1 = 0f
         a2 = 0f
+        // Se limpia también el estado interno para no arrastrar muestras previas.
+        reset()
     }
 
     private fun set(b0: Float, b1: Float, b2: Float, a0: Float, a1: Float, a2: Float) {
@@ -66,7 +68,12 @@ class Biquad {
         )
     }
 
-    fun setLowShelf(sampleRate: Float, freqHz: Float, gainDb: Float, slope: Float = 1f) {
+    /**
+     * Estante de graves (RBJ Audio EQ Cookbook).
+     * [q] controla la pendiente del estante con la misma convención que la campana:
+     * a mayor Q, transición más pronunciada.
+     */
+    fun setLowShelf(sampleRate: Float, freqHz: Float, gainDb: Float, q: Float = 0.70710678f) {
         if (abs(gainDb) < 0.01f) {
             setBypass()
             return
@@ -76,7 +83,8 @@ class Biquad {
         val w0 = 2f * PI.toFloat() * f / sampleRate
         val cosW = cos(w0)
         val sinW = sin(w0)
-        val alpha = sinW / 2f * sqrt((a + 1f / a) * (1f / slope - 1f) + 2f)
+        val qq = q.coerceIn(0.1f, 20f)
+        val alpha = sinW / (2f * qq)
         val twoSqrtAAlpha = 2f * sqrt(a) * alpha
         set(
             b0 = a * ((a + 1f) - (a - 1f) * cosW + twoSqrtAAlpha),
@@ -88,7 +96,12 @@ class Biquad {
         )
     }
 
-    fun setHighShelf(sampleRate: Float, freqHz: Float, gainDb: Float, slope: Float = 1f) {
+    /**
+     * Estante de agudos (RBJ Audio EQ Cookbook).
+     * [q] controla la pendiente del estante con la misma convención que la campana:
+     * a mayor Q, transición más pronunciada.
+     */
+    fun setHighShelf(sampleRate: Float, freqHz: Float, gainDb: Float, q: Float = 0.70710678f) {
         if (abs(gainDb) < 0.01f) {
             setBypass()
             return
@@ -98,7 +111,8 @@ class Biquad {
         val w0 = 2f * PI.toFloat() * f / sampleRate
         val cosW = cos(w0)
         val sinW = sin(w0)
-        val alpha = sinW / 2f * sqrt((a + 1f / a) * (1f / slope - 1f) + 2f)
+        val qq = q.coerceIn(0.1f, 20f)
+        val alpha = sinW / (2f * qq)
         val twoSqrtAAlpha = 2f * sqrt(a) * alpha
         set(
             b0 = a * ((a + 1f) + (a - 1f) * cosW + twoSqrtAAlpha),

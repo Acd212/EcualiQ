@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -51,8 +52,10 @@ import com.ecualiq.app.audio.AudioParams
 import com.ecualiq.app.audio.AudioState
 import com.ecualiq.app.audio.Presets
 import com.ecualiq.app.data.EqStorage
+import com.ecualiq.app.ui.components.FineSlider
 import com.ecualiq.app.ui.components.VerticalFader
 import java.util.Locale
+import kotlin.math.roundToInt
 
 // Etiquetas cortas de cada banda del EQ gráfico, en el mismo orden que GRAPHIC_FREQS.
 private val BAND_LABELS = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
@@ -259,7 +262,7 @@ fun EqualizerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Ecualizador",
+                        text = "Procesamiento",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
@@ -303,19 +306,50 @@ fun EqualizerScreen(
                         Text(text = "Predeterminados")
                     }
                 }
-                Slider(
+                FineSlider(
                     value = params.preampDb,
                     onValueChange = { value ->
-                        AudioState.update { it.copy(preampDb = value) }
+                        // Redondeo a 0.1 dB para valores estables y legibles.
+                        AudioState.update {
+                            it.copy(preampDb = ((value * 10f).roundToInt() / 10f).coerceIn(-15f, 15f))
+                        }
                     },
                     valueRange = -15f..15f,
                     modifier = Modifier.fillMaxWidth(),
+                    contentDescription = "Preamplificador",
                 )
 
-                // Faders de las 10 bandas, desplazables horizontalmente.
+                // Interruptor independiente del EQ gráfico: al apagarlo solo se
+                // omiten los filtros gráficos; el resto del procesamiento sigue.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = "EQ gráfico",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = params.graphicEnabled,
+                        onCheckedChange = { checked ->
+                            AudioState.update { it.copy(graphicEnabled = checked) }
+                        },
+                    )
+                }
+
+                // Faders de las 10 bandas, desplazables horizontalmente. Se
+                // atenúan (sin bloquear su edición) cuando el EQ gráfico está
+                // desactivado.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .alpha(if (params.graphicEnabled) 1f else 0.55f)
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

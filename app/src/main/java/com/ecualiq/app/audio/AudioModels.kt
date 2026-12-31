@@ -25,6 +25,8 @@ data class AudioParams(
     val bypass: Boolean = false,
     val preampDb: Float = 0f,
     val graphicGains: List<Float> = List(GRAPHIC_BAND_COUNT) { 0f },
+    /** Interruptor del EQ gráfico de 10 bandas. Si está apagado, el preamp, el paramétrico y el resto siguen activos. */
+    val graphicEnabled: Boolean = true,
     val paramBands: List<ParamBand> = DEFAULT_PARAM_BANDS,
     val compressorEnabled: Boolean = false,
     val compThresholdDb: Float = -18f,

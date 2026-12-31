@@ -24,6 +24,14 @@ class DspChain(private val sampleRate: Int = 48000) {
     private var lastParams: AudioParams? = null
     private var preamp = 1f
 
+    // Seguimiento del tipo/activo de cada banda paramétrica (igual para ambos canales)
+    // para detectar cambios de tipo y reiniciar el estado del biquad al cambiar de topología.
+    private val lastParamTypes = arrayOfNulls<FilterType>(AudioParams.DEFAULT_PARAM_BANDS.size)
+    private val lastParamActive = BooleanArray(AudioParams.DEFAULT_PARAM_BANDS.size)
+
+    // Estado de la transición de procesado inactivo -> activo para resetear el motor.
+    private var lastProcessingEnabled = true
+
     private var compAttackCoef = 0f
     private var compReleaseCoef = 0f
     private var compEnv = 0f
@@ -118,6 +126,7 @@ class DspChain(private val sampleRate: Int = 48000) {
     fun update(newParams: AudioParams) {
         if (newParams == lastParams) return
         val wasInitialized = lastParams != null
+        val prevParams = lastParams
         lastParams = newParams
         params = newParams
 
@@ -132,21 +141,44 @@ class DspChain(private val sampleRate: Int = 48000) {
                 )
             }
         }
+        // Al activar el EQ gráfico se limpian sus biquads para no arrastrar estado previo.
+        val graphicChanged = wasInitialized && newParams.graphicEnabled != prevParams?.graphicEnabled
+        if (graphicChanged) {
+            for (ch in 0..1) {
+                for (b in 0 until AudioParams.GRAPHIC_BAND_COUNT) {
+                    graphic[ch][b].reset()
+                }
+            }
+        }
         val bands = newParams.paramBands
-        for (ch in 0..1) {
-            for (i in 0 until AudioParams.DEFAULT_PARAM_BANDS.size) {
-                val band = bands.getOrNull(i)
+        for (i in 0 until AudioParams.DEFAULT_PARAM_BANDS.size) {
+            val band = bands.getOrNull(i)
+            if (band == null || !band.enabled || abs(band.gainDb) < 0.01f) {
+                for (ch in 0..1) {
+                    parametric[ch][i].setBypass()
+                }
+                lastParamActive[i] = false
+                lastParamTypes[i] = null
+                continue
+            }
+            // Al pasar de inactivo a activo o al cambiar de tipo de filtro, el estado
+            // interno (z1/z2) ya no corresponde a la nueva topología: se reinicia en
+            // ambos canales.
+            val modeChanged = wasInitialized &&
+                (!lastParamActive[i] || lastParamTypes[i] != band.type)
+            for (ch in 0..1) {
                 val filter = parametric[ch][i]
-                if (band == null || !band.enabled || abs(band.gainDb) < 0.01f) {
-                    filter.setBypass()
-                    continue
+                if (modeChanged) {
+                    filter.reset()
                 }
                 when (band.type) {
                     FilterType.PEAKING -> filter.setPeaking(sampleRate.toFloat(), band.freqHz, band.gainDb, band.q)
-                    FilterType.LOW_SHELF -> filter.setLowShelf(sampleRate.toFloat(), band.freqHz, band.gainDb)
-                    FilterType.HIGH_SHELF -> filter.setHighShelf(sampleRate.toFloat(), band.freqHz, band.gainDb)
+                    FilterType.LOW_SHELF -> filter.setLowShelf(sampleRate.toFloat(), band.freqHz, band.gainDb, band.q)
+                    FilterType.HIGH_SHELF -> filter.setHighShelf(sampleRate.toFloat(), band.freqHz, band.gainDb, band.q)
                 }
             }
+            lastParamActive[i] = true
+            lastParamTypes[i] = band.type
         }
 
         compAttackCoef = exp(-1f / (sampleRate * newParams.compAttackMs.coerceAtLeast(0.1f) / 1000f))
@@ -211,6 +243,14 @@ class DspChain(private val sampleRate: Int = 48000) {
             agcAccum = 0.0
             agcCount = 0
         }
+
+        // Al reactivar el procesado (después de masterEnabled=false o bypass) el estado de
+        // compresor/reverb/AGC/filtros quedó congelado: se resetea para evitar transitorios.
+        val processing = newParams.masterEnabled && !newParams.bypass
+        if (wasInitialized && processing && !lastProcessingEnabled) {
+            resetState()
+        }
+        lastProcessingEnabled = processing
     }
 
     fun resetState() {
@@ -336,10 +376,12 @@ class DspChain(private val sampleRate: Int = 48000) {
             var l = buffer[idx] * preamp
             var r = buffer[idx + 1] * preamp
 
-            // EQ gráfico de 10 bandas
-            for (b in 0 until AudioParams.GRAPHIC_BAND_COUNT) {
-                l = graphic[0][b].process(l)
-                r = graphic[1][b].process(r)
+            // EQ gráfico de 10 bandas (se puede apagar por separado del resto de la cadena)
+            if (p.graphicEnabled) {
+                for (b in 0 until AudioParams.GRAPHIC_BAND_COUNT) {
+                    l = graphic[0][b].process(l)
+                    r = graphic[1][b].process(r)
+                }
             }
 
             // EQ paramétrico
